@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>餐桌管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/layui@2.8.18/dist/css/layui.css" rel="stylesheet">
+    <style>
+        body { padding: 20px; background: #f2f2f2; }
+        .toolbar { margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button class="layui-btn" onclick="addTable()">
+            <i class="layui-icon layui-icon-add-1"></i> 添加餐桌
+        </button>
+        <button class="layui-btn layui-btn-normal" onclick="loadData()">
+            <i class="layui-icon layui-icon-refresh"></i> 刷新
+        </button>
+    </div>
+
+    <table id="tableInfoList" lay-filter="tableInfoList"></table>
+
+    <!-- 操作列模板 -->
+    <script type="text/html" id="actionTpl" th:inline="none">
+        <a class="layui-btn layui-btn-xs" lay-event="edit">编辑</a>
+        <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="delete">删除</a>
+    </script>
+
+    <!-- 状态显示模板 -->
+    <script type="text/html" id="statusTpl" th:inline="none">
+        {{# if(d.status === 1) { }}
+            <span class="layui-badge layui-bg-green">空闲</span>
+        {{# } else if(d.status === 2) { }}
+            <span class="layui-badge layui-bg-orange">占用</span>
+        {{# } else { }}
+            <span class="layui-badge layui-bg-red">维护</span>
+        {{# } }}
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/layui@2.8.18/dist/layui.js"></script>
+    <script th:inline="none">
+        layui.use(['table', 'layer', 'form'], function(){
+            var table = layui.table;
+            var layer = layui.layer;
+            var form = layui.form;
+            var $ = layui.$;
+
+            // 渲染表格
+            table.render({
+                elem: '#tableInfoList',
+                url: '/table/list',
+                cols: [[
+                    {field: 'id', title: 'ID', width: 80, sort: true},
+                    {field: 'tableNum', title: '桌号', width: 120},
+                    {field: 'capacity', title: '座位数', width: 100},
+                    {field: 'status', title: '状态', width: 100, templet: '#statusTpl'},
+                    {field: 'createTime', title: '创建时间', width: 180},
+                    {title: '操作', width: 150, toolbar: '#actionTpl'}
+                ]],
+                page: false,
+                response: {
+                    statusCode: 200
+                },
+                parseData: function(res) {
+                    return {
+                        code: res.code,
+                        data: res.data
+                    };
+                }
+            });
+
+            // 监听工具条
+            table.on('tool(tableInfoList)', function(obj){
+                var data = obj.data;
+                if(obj.event === 'edit'){
+                    editTable(data);
+                } else if(obj.event === 'delete'){
+                    deleteTable(data);
+                }
+            });
+        });
+
+        // 加载数据
+        function loadData() {
+            layui.table.reload('tableInfoList');
+            layui.layer.msg('刷新成功', {icon: 1});
+        }
+
+        // 添加餐桌
+        function addTable() {
+            layui.layer.open({
+                type: 1,
+                title: '添加餐桌',
+                area: ['500px', '350px'],
+                content: '<div style="padding: 20px;">' +
+                    '<form class="layui-form" lay-filter="addForm">' +
+                    '<div class="layui-form-item"><label class="layui-form-label">桌号</label>' +
+                    '<div class="layui-input-block"><input type="text" name="tableNum" required lay-verify="required" placeholder="如: T1" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">座位数</label>' +
+                    '<div class="layui-input-block"><input type="number" name="capacity" value="4" required lay-verify="required" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">状态</label>' +
+                    '<div class="layui-input-block"><select name="status"><option value="1">空闲</option><option value="2">占用</option><option value="0">维护</option></select></div></div>' +
+                    '<div class="layui-form-item"><div class="layui-input-block">' +
+                    '<button class="layui-btn" lay-submit lay-filter="submitAdd">提交</button>' +
+                    '<button type="reset" class="layui-btn layui-btn-primary">重置</button>' +
+                    '</div></div>' +
+                    '</form></div>',
+                success: function(layero, index){
+                    layui.form.render();
+                    layui.form.on('submit(submitAdd)', function(data){
+                        layui.$.ajax({
+                            url: '/table/add',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify(data.field),
+                            success: function(result) {
+                                if (result.code === 200) {
+                                    layui.layer.msg('添加成功', {icon: 1});
+                                    layui.layer.close(index);
+                                    loadData();
+                                } else {
+                                    layui.layer.msg(result.msg, {icon: 2});
+                                }
+                            }
+                        });
+                        return false;
+                    });
+                }
+            });
+        }
+
+        // 编辑餐桌
+        function editTable(data) {
+            layui.layer.open({
+                type: 1,
+                title: '编辑餐桌',
+                area: ['500px', '350px'],
+                content: '<div style="padding: 20px;">' +
+                    '<form class="layui-form" lay-filter="editForm">' +
+                    '<input type="hidden" name="id" value="' + data.id + '">' +
+                    '<div class="layui-form-item"><label class="layui-form-label">桌号</label>' +
+                    '<div class="layui-input-block"><input type="text" name="tableNum" value="' + data.tableNum + '" required lay-verify="required" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">座位数</label>' +
+                    '<div class="layui-input-block"><input type="number" name="capacity" value="' + data.capacity + '" required lay-verify="required" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">状态</label>' +
+                    '<div class="layui-input-block"><select name="status">' +
+                    '<option value="1" ' + (data.status == 1 ? 'selected' : '') + '>空闲</option>' +
+                    '<option value="2" ' + (data.status == 2 ? 'selected' : '') + '>占用</option>' +
+                    '<option value="0" ' + (data.status == 0 ? 'selected' : '') + '>维护</option>' +
+                    '</select></div></div>' +
+                    '<div class="layui-form-item"><div class="layui-input-block">' +
+                    '<button class="layui-btn" lay-submit lay-filter="submitEdit">提交</button>' +
+                    '<button type="reset" class="layui-btn layui-btn-primary">重置</button>' +
+                    '</div></div>' +
+                    '</form></div>',
+                success: function(layero, index){
+                    layui.form.render();
+                    layui.form.on('submit(submitEdit)', function(editData){
+                        layui.$.ajax({
+                            url: '/table/update',
+                            type: 'PUT',
+                            contentType: 'application/json',
+                            data: JSON.stringify(editData.field),
+                            success: function(result) {
+                                if (result.code === 200) {
+                                    layui.layer.msg('更新成功', {icon: 1});
+                                    layui.layer.close(index);
+                                    loadData();
+                                } else {
+                                    layui.layer.msg(result.msg, {icon: 2});
+                                }
+                            }
+                        });
+                        return false;
+                    });
+                }
+            });
+        }
+
+        // 删除餐桌
+        function deleteTable(data) {
+            layui.layer.confirm('确定要删除该餐桌吗？', {icon: 3}, function(index){
+                layui.$.ajax({
+                    url: '/table/' + data.id,
+                    type: 'DELETE',
+                    success: function(result) {
+                        if (result.code === 200) {
+                            layui.layer.msg('删除成功', {icon: 1});
+                            loadData();
+                        } else {
+                            layui.layer.msg(result.msg, {icon: 2});
+                        }
+                    }
+                });
+                layui.layer.close(index);
+            });
+        }
+    </script>
+</body>
+</html>

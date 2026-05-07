@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>订单管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/layui@2.8.18/dist/css/layui.css" rel="stylesheet">
+    <style>
+        body { padding: 20px; background: #f2f2f2; }
+        .toolbar { margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button class="layui-btn" onclick="createOrder()">
+            <i class="layui-icon layui-icon-add-1"></i> 新建订单
+        </button>
+        <button class="layui-btn layui-btn-normal" onclick="loadData()">
+            <i class="layui-icon layui-icon-refresh"></i> 刷新
+        </button>
+    </div>
+
+    <table id="orderTable" lay-filter="orderTable"></table>
+
+    <!-- 操作列模板 -->
+    <script type="text/html" id="actionTpl" th:inline="none">
+        <a class="layui-btn layui-btn-xs" lay-event="detail">详情</a>
+        {{# if(d.orderStatus === 1 || d.orderStatus === 2) { }}
+            <a class="layui-btn layui-btn-warm layui-btn-xs" lay-event="addFood">加菜</a>
+        {{# } }}
+        {{# if(d.orderStatus === 1) { }}
+            <a class="layui-btn layui-btn-normal layui-btn-xs" lay-event="pay">支付</a>
+        {{# } }}
+        {{# if(d.orderStatus === 2) { }}
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="complete">完成</a>
+        {{# } }}
+    </script>
+
+    <!-- 订单状态显示模板 -->
+    <script type="text/html" id="orderStatusTpl" th:inline="none">
+        {{# if(d.orderStatus === 1) { }}
+            <span class="layui-badge layui-bg-blue">待支付</span>
+        {{# } else if(d.orderStatus === 2) { }}
+            <span class="layui-badge layui-bg-orange">已支付</span>
+        {{# } else if(d.orderStatus === 3) { }}
+            <span class="layui-badge layui-bg-green">已完成</span>
+        {{# } else { }}
+            <span class="layui-badge layui-bg-red">已取消</span>
+        {{# } }}
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/layui@2.8.18/dist/layui.js"></script>
+    <script th:inline="none">
+        var tables = [];
+        
+        layui.use(['table', 'layer', 'form'], function(){
+            var table = layui.table;
+            var layer = layui.layer;
+            var form = layui.form;
+            var $ = layui.$;
+
+            // 加载餐桌数据
+            layui.$.get('/table/list', function(result) {
+                if (result.code === 200) {
+                    tables = result.data;
+                }
+            });
+
+            // 渲染表格
+            table.render({
+                elem: '#orderTable',
+                url: '/order/list',
+                cols: [[
+                    {field: 'id', title: 'ID', width: 80, sort: true},
+                    {field: 'orderNo', title: '订单编号', width: 180},
+                    {field: 'tableId', title: '餐桌ID', width: 100},
+                    {field: 'userId', title: '下单员工ID', width: 100},
+                    {field: 'totalAmount', title: '总金额', width: 100, templet: function(d){ return '¥' + d.totalAmount; }},
+                    {field: 'orderStatus', title: '状态', width: 100, templet: '#orderStatusTpl'},
+                    {field: 'createTime', title: '下单时间', width: 180},
+                    {title: '操作', width: 200, toolbar: '#actionTpl'}
+                ]],
+                page: false,
+                response: {
+                    statusCode: 200
+                },
+                parseData: function(res) {
+                    return {
+                        code: res.code,
+                        data: res.data
+                    };
+                }
+            });
+
+            // 监听工具条
+            table.on('tool(orderTable)', function(obj){
+                var data = obj.data;
+                if(obj.event === 'detail'){
+                    viewOrderDetail(data);
+                } else if(obj.event === 'addFood'){
+                    addFoodToOrder(data);
+                } else if(obj.event === 'pay'){
+                    payOrder(data);
+                } else if(obj.event === 'complete'){
+                    completeOrder(data);
+                }
+            });
+        });
+
+        // 加载数据
+        function loadData() {
+            layui.table.reload('orderTable');
+            layui.layer.msg('刷新成功', {icon: 1});
+        }
+
+        // 获取桌号
+        function getTableNum(tableId) {
+            var table = tables.find(t => t.id === tableId);
+            return table ? table.tableNum : '未知';
+        }
+
+        // 新建订单
+        function createOrder() {
+            var tableOptions = tables.filter(t => t.status === 1).map(t => 
+                '<option value="' + t.id + '">' + t.tableNum + ' (' + t.capacity + '座)</option>'
+            ).join('');
+
+            if (tableOptions === '') {
+                layui.layer.msg('没有可用的空闲餐桌', {icon: 2});
+                return;
+            }
+
+            layui.layer.open({
+                type: 1,
+                title: '新建订单',
+                area: ['800px', '600px'],
+                content: '<div style="padding: 20px;">' +
+                    '<form class="layui-form" lay-filter="addForm">' +
+                    '<div class="layui-form-item"><label class="layui-form-label">选择餐桌</label>' +
+                    '<div class="layui-input-block"><select name="tableId" required lay-verify="required" id="selectTableId">' + tableOptions + '</select></div></div>' +
+                    '<hr>' +
+                    '<div class="layui-form-item">' +
+                    '<label class="layui-form-label">选择菜品</label>' +
+                    '<div class="layui-input-block">' +
+                    '<button type="button" class="layui-btn layui-btn-sm" id="btnAddFood"><i class="layui-icon layui-icon-add-1"></i> 添加菜品</button>' +
+                    '</div></div>' +
+                    '<div id="foodList" style="margin-left: 110px; margin-bottom: 15px;"></div>' +
+                    '<div class="layui-form-item">' +
+                    '<label class="layui-form-label">订单总额</label>' +
+                    '<div class="layui-input-block"><input type="text" id="totalAmount" readonly value="0.00" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item" style="display:none;"><label class="layui-form-label">订单状态</label>' +
+                    '<div class="layui-input-block"><select name="orderStatus"><option value="1">待支付</option></select></div></div>' +
+                    '<div class="layui-form-item"><div class="layui-input-block">' +
+                    '<button class="layui-btn" lay-submit lay-filter="submitAdd">提交订单</button>' +
+                    '<button type="reset" class="layui-btn layui-btn-primary">重置</button>' +
+                    '</div></div>' +
+                    '</form></div>',
+                success: function(layero, index){
+                    layui.form.render();
+                    var selectedFoods = []; // 存储选中的菜品
+
+                    // 加载菜品列表
+                    layui.$.get('/food/list', function(result) {
+                        if (result.code === 200) {
+                            var foods = result.data.filter(f => f.status === 1); // 只显示上架的菜品
+                            
+                            // 添加菜品按钮
+                            layui.$('#btnAddFood').on('click', function(){
+                                var foodOptions = '<option value="">请选择菜品</option>';
+                                foods.forEach(function(food) {
+                                    foodOptions += '<option value="' + food.id + '" data-price="' + food.price + '" data-name="' + food.name + '">' + food.name + ' (￥' + food.price + ')</option>';
+                                });
+                                
+                                var foodRow = '<div class="layui-row food-item" style="margin-bottom: 10px;">' +
+                                    '<div class="layui-col-md6">' +
+                                    '<select class="food-select" lay-filter="foodSelect">' + foodOptions + '</select>' +
+                                    '</div>' +
+                                    '<div class="layui-col-md3">' +
+                                    '<input type="number" class="layui-input food-quantity" value="1" min="1" placeholder="数量">' +
+                                    '</div>' +
+                                    '<div class="layui-col-md3">' +
+                                    '<button type="button" class="layui-btn layui-btn-danger layui-btn-sm btn-remove-food"><i class="layui-icon layui-icon-delete"></i></button>' +
+                                    '</div>' +
+                                    '</div>';
+                                
+                                layui.$('#foodList').append(foodRow);
+                                layui.form.render('select');
+                                
+                                // 绑定删除事件
+                                layui.$('.btn-remove-food').off('click').on('click', function(){
+                                    layui.$(this).closest('.food-item').remove();
+                                    calculateTotal();
+                                });
+                                
+                                // 绑定菜品选择和数量变化事件
+                                layui.$('.food-select').off('change').on('change', function(){
+                                    calculateTotal();
+                                });
+                                layui.$('.food-quantity').off('input').on('input', function(){
+                                    calculateTotal();
+                                });
+                            });
+                            
+                            // 计算总额
+                            function calculateTotal() {
+                                var total = 0;
+                                layui.$('.food-item').each(function(){
+                                    var select = layui.$(this).find('.food-select');
+                                    var quantity = layui.$(this).find('.food-quantity').val();
+                                    var price = select.find('option:selected').data('price');
+                                    if (price && quantity) {
+                                        total += parseFloat(price) * parseInt(quantity);
+                                    }
+                                });
+                                layui.$('#totalAmount').val(total.toFixed(2));
+                            }
+                            
+                            // 提交表单
+                            layui.form.on('submit(submitAdd)', function(data){
+                                // 验证是否选择了菜品
+                                if (layui.$('.food-item').length === 0) {
+                                    layui.layer.msg('请至少选择一个菜品', {icon: 2});
+                                    return false;
+                                }
+                                
+                                // 收集菜品信息
+                                var orderDetails = [];
+                                var hasError = false;
+                                layui.$('.food-item').each(function(){
+                                    var select = layui.$(this).find('.food-select');
+                                    var foodId = select.val();
+                                    var foodName = select.find('option:selected').data('name');
+                                    var price = select.find('option:selected').data('price');
+                                    var quantity = layui.$(this).find('.food-quantity').val();
+                                    
+                                    if (!foodId) {
+                                        layui.layer.msg('请选择所有菜品', {icon: 2});
+                                        hasError = true;
+                                        return false;
+                                    }
+                                    
+                                    orderDetails.push({
+                                        foodId: parseInt(foodId),
+                                        foodName: foodName,
+                                        price: parseFloat(price),
+                                        quantity: parseInt(quantity)
+                                    });
+                                });
+                                
+                                if (hasError) return false;
+                                
+                                // 创建订单
+                                var orderData = {
+                                    tableId: parseInt(data.field.tableId),
+                                    userId: 1,
+                                    totalAmount: parseFloat(layui.$('#totalAmount').val()),
+                                    orderStatus: 1
+                                };
+                                
+                                layui.$.ajax({
+                                    url: '/order/create',
+                                    type: 'POST',
+                                    contentType: 'application/json',
+                                    data: JSON.stringify(orderData),
+                                    success: function(result) {
+                                        if (result.code === 200) {
+                                            // 获取刚创建的订单ID（需要从返回结果中获取，或者查询最新订单）
+                                            layui.$.get('/order/list', function(orderResult) {
+                                                if (orderResult.code === 200 && orderResult.data.length > 0) {
+                                                    var orderId = orderResult.data[0].id; // 假设最新创建的在最前面
+                                                    
+                                                    // 批量创建订单详情
+                                                    var detailPromises = orderDetails.map(function(detail) {
+                                                        detail.orderId = orderId;
+                                                        return layui.$.ajax({
+                                                            url: '/orderDetail/add',
+                                                            type: 'POST',
+                                                            contentType: 'application/json',
+                                                            data: JSON.stringify(detail)
+                                                        });
+                                                    });
+                                                    
+                                                    Promise.all(detailPromises).then(function() {
+                                                        layui.layer.msg('订单创建成功', {icon: 1});
+                                                        layui.layer.close(index);
+                                                        loadData();
+                                                    }).catch(function() {
+                                                        layui.layer.msg('订单创建成功，但部分菜品记录失败', {icon: 0});
+                                                        layui.layer.close(index);
+                                                        loadData();
+                                                    });
+                                                }
+                                            });
+                                        } else {
+                                            layui.layer.msg(result.msg, {icon: 2});
+                                        }
+                                    }
+                                });
+                                return false;
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        // 查看订单详情
+        function viewOrderDetail(order) {
+            layui.$.get('/orderDetail/order/' + order.id, function(result) {
+                if (result.code === 200) {
+                    var details = result.data;
+                    var detailHtml = '<div style="padding: 20px;"><table class="layui-table">';
+                    detailHtml += '<thead><tr><th>菜品名称</th><th>单价</th><th>数量</th><th>小计</th></tr></thead><tbody>';
+                    
+                    var total = 0;
+                    details.forEach(function(item) {
+                        var subtotal = item.price * item.quantity;
+                        total += subtotal;
+                        detailHtml += '<tr><td>' + item.foodName + '</td><td>¥' + item.price + '</td><td>' + item.quantity + '</td><td>¥' + subtotal.toFixed(2) + '</td></tr>';
+                    });
+                    
+                    detailHtml += '</tbody></table>';
+                    detailHtml += '<div style="text-align: right; font-size: 16px; font-weight: bold;">总计: ¥' + total.toFixed(2) + '</div>';
+                    detailHtml += '</div>';
+                    
+                    layui.layer.open({
+                        type: 1,
+                        title: '订单详情 - ' + order.orderNo,
+                        area: ['600px', '500px'],
+                        content: detailHtml
+                    });
+                }
+            });
+        }
+
+        // 支付订单
+        function payOrder(order) {
+            layui.layer.open({
+                type: 1,
+                title: '支付订单',
+                area: ['500px', '350px'],
+                content: '<div style="padding: 20px;">' +
+                    '<form class="layui-form" lay-filter="payForm">' +
+                    '<div class="layui-form-item"><label class="layui-form-label">订单金额</label>' +
+                    '<div class="layui-input-block"><input type="text" value="¥' + order.totalAmount + '" readonly class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">支付方式</label>' +
+                    '<div class="layui-input-block"><select name="payMethod"><option value="微信">微信</option><option value="支付宝">支付宝</option><option value="现金">现金</option></select></div></div>' +
+                    '<div class="layui-form-item"><div class="layui-input-block">' +
+                    '<button class="layui-btn" lay-submit lay-filter="submitPay">确认支付</button>' +
+                    '<button type="reset" class="layui-btn layui-btn-primary">取消</button>' +
+                    '</div></div>' +
+                    '</form></div>',
+                success: function(layero, index){
+                    layui.form.render();
+                    layui.form.on('submit(submitPay)', function(data){
+                        layui.$.ajax({
+                            url: '/order/status/' + order.id + '/2',
+                            type: 'PUT',
+                            success: function(result) {
+                                if (result.code === 200) {
+                                    var payRecord = {
+                                        orderId: order.id,
+                                        payAmount: order.totalAmount,
+                                        payMethod: data.field.payMethod,
+                                        payStatus: 1
+                                    };
+                                    layui.$.ajax({
+                                        url: '/payRecord/add',
+                                        type: 'POST',
+                                        contentType: 'application/json',
+                                        data: JSON.stringify(payRecord),
+                                        success: function() {
+                                            layui.layer.msg('支付成功', {icon: 1});
+                                            layui.layer.close(index);
+                                            loadData();
+                                        }
+                                    });
+                                } else {
+                                    layui.layer.msg(result.msg, {icon: 2});
+                                }
+                            }
+                        });
+                        return false;
+                    });
+                }
+            });
+        }
+
+        // 完成订单
+        function completeOrder(order) {
+            layui.layer.confirm('确定要完成该订单吗？完成后餐桌将变为空闲状态。', {icon: 3}, function(index){
+                layui.$.ajax({
+                    url: '/order/status/' + order.id + '/3',
+                    type: 'PUT',
+                    success: function(result) {
+                        if (result.code === 200) {
+                            layui.$.ajax({
+                                url: '/table/update',
+                                type: 'PUT',
+                                contentType: 'application/json',
+                                data: JSON.stringify({
+                                    id: order.tableId,
+                                    status: 1
+                                }),
+                                success: function() {
+                                    layui.layer.msg('订单已完成，餐桌已释放', {icon: 1});
+                                    loadData();
+                                }
+                            });
+                        } else {
+                            layui.layer.msg(result.msg, {icon: 2});
+                        }
+                    }
+                });
+                layui.layer.close(index);
+            });
+        }
+
+        // 加菜功能
+        function addFoodToOrder(order) {
+            layui.layer.open({
+                type: 1,
+                title: '加菜 - 订单' + order.orderNo,
+                area: ['800px', '600px'],
+                content: '<div style="padding: 20px;">' +
+                    '<div class="layui-form">' +
+                    '<div class="layui-form-item">' +
+                    '<label class="layui-form-label">选择菜品</label>' +
+                    '<div class="layui-input-block">' +
+                    '<button type="button" class="layui-btn layui-btn-sm" id="btnAddFood"><i class="layui-icon layui-icon-add-1"></i> 添加菜品</button>' +
+                    '</div></div>' +
+                    '<div id="foodList" style="margin-left: 110px; margin-bottom: 15px;"></div>' +
+                    '<div class="layui-form-item">' +
+                    '<label class="layui-form-label">新增金额</label>' +
+                    '<div class="layui-input-block"><input type="text" id="addAmount" readonly value="0.00" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><div class="layui-input-block">' +
+                    '<button class="layui-btn" id="submitAddFood">确认加菜</button>' +
+                    '<button type="button" class="layui-btn layui-btn-primary" onclick="layui.layer.closeAll()">取消</button>' +
+                    '</div></div>' +
+                    '</div></div>',
+                success: function(layero, index){
+                    var selectedFoods = [];
+
+                    // 加载菜品列表
+                    layui.$.get('/food/list', function(result) {
+                        if (result.code === 200) {
+                            var foods = result.data.filter(f => f.status === 1); // 只显示上架的菜品
+                            
+                            // 添加菜品按钮
+                            layui.$('#btnAddFood').on('click', function(){
+                                var foodOptions = '<option value="">请选择菜品</option>';
+                                foods.forEach(function(food) {
+                                    foodOptions += '<option value="' + food.id + '" data-price="' + food.price + '" data-name="' + food.name + '">' + food.name + ' (￥' + food.price + ')</option>';
+                                });
+                                
+                                var foodRow = '<div class="layui-row food-item" style="margin-bottom: 10px;">' +
+                                    '<div class="layui-col-md6">' +
+                                    '<select class="food-select">' + foodOptions + '</select>' +
+                                    '</div>' +
+                                    '<div class="layui-col-md3">' +
+                                    '<input type="number" class="layui-input food-quantity" value="1" min="1" placeholder="数量">' +
+                                    '</div>' +
+                                    '<div class="layui-col-md3">' +
+                                    '<button type="button" class="layui-btn layui-btn-danger layui-btn-sm btn-remove-food"><i class="layui-icon layui-icon-delete"></i></button>' +
+                                    '</div>' +
+                                    '</div>';
+                                
+                                layui.$('#foodList').append(foodRow);
+                                
+                                // 重新渲染表单元素（重要！）
+                                layui.form.render('select');
+                                
+                                // 绑定删除事件
+                                layui.$('.btn-remove-food').off('click').on('click', function(){
+                                    layui.$(this).closest('.food-item').remove();
+                                    calculateTotal();
+                                });
+                                
+                                // 绑定菜品选择和数量变化事件
+                                layui.$('.food-select').off('change').on('change', function(){
+                                    calculateTotal();
+                                });
+                                layui.$('.food-quantity').off('input').on('input', function(){
+                                    calculateTotal();
+                                });
+                            });
+                            
+                            // 计算总额
+                            function calculateTotal() {
+                                var total = 0;
+                                layui.$('.food-item').each(function(){
+                                    var select = layui.$(this).find('.food-select');
+                                    var quantity = layui.$(this).find('.food-quantity').val();
+                                    var price = select.find('option:selected').data('price');
+                                    if (price && quantity) {
+                                        total += parseFloat(price) * parseInt(quantity);
+                                    }
+                                });
+                                layui.$('#addAmount').val(total.toFixed(2));
+                            }
+                            
+                            // 提交加菜
+                            layui.$('#submitAddFood').on('click', function(){
+                                // 验证是否选择了菜品
+                                if (layui.$('.food-item').length === 0) {
+                                    layui.layer.msg('请至少选择一个菜品', {icon: 2});
+                                    return;
+                                }
+                                
+                                // 收集菜品信息
+                                var orderDetails = [];
+                                var hasError = false;
+                                var addTotal = 0;
+                                
+                                layui.$('.food-item').each(function(){
+                                    var select = layui.$(this).find('.food-select');
+                                    var foodId = select.val();
+                                    var foodName = select.find('option:selected').data('name');
+                                    var price = select.find('option:selected').data('price');
+                                    var quantity = layui.$(this).find('.food-quantity').val();
+                                    
+                                    if (!foodId) {
+                                        layui.layer.msg('请选择所有菜品', {icon: 2});
+                                        hasError = true;
+                                        return false;
+                                    }
+                                    
+                                    var subtotal = parseFloat(price) * parseInt(quantity);
+                                    addTotal += subtotal;
+                                    
+                                    orderDetails.push({
+                                        orderId: order.id,
+                                        foodId: parseInt(foodId),
+                                        foodName: foodName,
+                                        price: parseFloat(price),
+                                        quantity: parseInt(quantity)
+                                    });
+                                });
+                                
+                                if (hasError) return;
+                                
+                                // 批量创建订单详情
+                                var detailPromises = orderDetails.map(function(detail) {
+                                    return layui.$.ajax({
+                                        url: '/orderDetail/add',
+                                        type: 'POST',
+                                        contentType: 'application/json',
+                                        data: JSON.stringify(detail)
+                                    });
+                                });
+                                
+                                Promise.all(detailPromises).then(function() {
+                                    // 更新订单总金额
+                                    var newTotalAmount = parseFloat(order.totalAmount) + addTotal;
+                                    layui.$.ajax({
+                                        url: '/order/update',
+                                        type: 'PUT',
+                                        contentType: 'application/json',
+                                        data: JSON.stringify({
+                                            id: order.id,
+                                            totalAmount: newTotalAmount
+                                        }),
+                                        success: function() {
+                                            layui.layer.msg('加菜成功，新增金额：￥' + addTotal.toFixed(2), {icon: 1});
+                                            layui.layer.close(index);
+                                            loadData();
+                                        }
+                                    });
+                                }).catch(function() {
+                                    layui.layer.msg('加菜失败', {icon: 2});
+                                });
+                            });
+                        }
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>

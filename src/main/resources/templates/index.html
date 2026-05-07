@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>智慧餐饮管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/layui@2.8.18/dist/css/layui.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif;
+            background: #f0f2f5;
+        }
+
+        /* 头部样式 - 渐变紫色 */
+        .header {
+            height: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo i {
+            font-size: 26px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-info span {
+            font-size: 14px;
+        }
+
+        .logout-btn {
+            color: white;
+            cursor: pointer;
+            padding: 6px 16px;
+            border: 1px solid rgba(255,255,255,0.6);
+            border-radius: 4px;
+            transition: all 0.3s;
+            font-size: 13px;
+        }
+
+        .logout-btn:hover {
+            background: rgba(255,255,255,0.2);
+            border-color: white;
+        }
+
+        /* 主体布局 */
+        .main-container {
+            display: flex;
+            margin-top: 60px;
+            height: calc(100vh - 60px);
+        }
+
+        /* 左侧菜单 - 白色背景 */
+        .sidebar {
+            width: 220px;
+            background: #fff;
+            border-right: 1px solid #e8e8e8;
+            overflow-y: auto;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.05);
+        }
+
+        .menu-title {
+            padding: 18px 20px;
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            border-bottom: 1px solid #f0f0f0;
+            font-weight: 600;
+        }
+
+        .layui-nav-tree {
+            background: transparent;
+            width: 100%;
+        }
+
+        .layui-nav-tree .layui-nav-item a {
+            height: 48px;
+            line-height: 48px;
+            padding-left: 20px;
+            color: #333;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+            font-size: 14px;
+        }
+
+        .layui-nav-tree .layui-nav-item a:hover {
+            background: #f5f7fa;
+            color: #667eea;
+            border-left-color: #667eea;
+        }
+
+        .layui-nav-tree .layui-this > a {
+            background: linear-gradient(90deg, #f0f2ff 0%, #fff 100%);
+            color: #667eea;
+            border-left-color: #667eea;
+            font-weight: 500;
+        }
+
+        .layui-nav-tree .layui-nav-item a i {
+            margin-right: 10px;
+            font-size: 16px;
+        }
+
+        /* 右侧内容区 */
+        .content-wrapper {
+            flex: 1;
+            background: #f0f2f5;
+            overflow: hidden;
+        }
+
+        #contentFrame {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        /* 滚动条美化 */
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #d0d0d0;
+            border-radius: 3px;
+        }
+
+        .sidebar::-webkit-scrollbar-track {
+            background: #f0f0f0;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <div class="header">
+        <div class="logo">
+            <i class="layui-icon layui-icon-food"></i>
+            <span>智慧餐饮管理系统</span>
+        </div>
+        <div class="user-info">
+            <span id="currentUser">欢迎，管理员</span>
+            <a class="logout-btn" onclick="logout()">
+                <i class="layui-icon layui-icon-logout"></i> 退出登录
+            </a>
+        </div>
+    </div>
+
+    <!-- 主体内容 -->
+    <div class="main-container">
+        <!-- 左侧菜单 -->
+        <div class="sidebar">
+            <div class="menu-title">系统菜单</div>
+            <ul class="layui-nav layui-nav-tree" lay-filter="sideMenu">
+                <li class="layui-nav-item layui-this">
+                    <a href="javascript:;" data-url="/page/dashboard">
+                        <i class="layui-icon layui-icon-home"></i>
+                        <span>系统首页</span>
+                    </a>
+                </li>
+                <li class="layui-nav-item">
+                    <a href="javascript:;" data-url="/page/user/list">
+                        <i class="layui-icon layui-icon-user"></i>
+                        <span>用户管理</span>
+                    </a>
+                </li>
+                <li class="layui-nav-item">
+                    <a href="javascript:;" data-url="/page/food/category/list">
+                        <i class="layui-icon layui-icon-category"></i>
+                        <span>菜品分类</span>
+                    </a>
+                </li>
+                <li class="layui-nav-item">
+                    <a href="javascript:;" data-url="/page/food/list">
+                        <i class="layui-icon layui-icon-template-1"></i>
+                        <span>菜品管理</span>
+                    </a>
+                </li>
+                <li class="layui-nav-item">
+                    <a href="javascript:;" data-url="/page/table/list">
+                        <i class="layui-icon layui-icon-table"></i>
+                        <span>餐桌管理</span>
+                    </a>
+                </li>
+                <li class="layui-nav-item">
+                    <a href="javascript:;" data-url="/page/order/list">
+                        <i class="layui-icon layui-icon-cart-simple"></i>
+                        <span>订单管理</span>
+                    </a>
+                </li>
+                <li class="layui-nav-item">
+                    <a href="javascript:;" data-url="/page/payRecord/list">
+                        <i class="layui-icon layui-icon-dollar"></i>
+                        <span>收银结算</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 右侧内容 -->
+        <div class="content-wrapper">
+            <iframe id="contentFrame" src="/page/dashboard"></iframe>
+        </div>
+    </div>
+
+    <!-- Layui JS -->
+    <script src="https://cdn.jsdelivr.net/npm/layui@2.8.18/dist/layui.js"></script>
+    <script th:inline="none">
+        layui.use(['element', 'layer'], function(){
+            var element = layui.element;
+            var layer = layui.layer;
+
+            // 检查登录状态
+            var currentUser = sessionStorage.getItem('currentUser');
+            if (!currentUser) {
+                window.location.href = '/login';
+                return;
+            }
+
+            var user = JSON.parse(currentUser);
+            layui.$('#currentUser').text('欢迎，' + (user.realName || user.username));
+
+            // 菜单点击事件
+            layui.$('.layui-nav-tree a').on('click', function(){
+                var url = layui.$(this).data('url');
+                if (url) {
+                    layui.$('#contentFrame').attr('src', url);
+                    
+                    // 更新选中状态
+                    layui.$('.layui-nav-item').removeClass('layui-this');
+                    layui.$(this).parent().addClass('layui-this');
+                }
+            });
+        });
+
+        // 退出登录
+        function logout() {
+            layui.layer.confirm('确定要退出登录吗？', {
+                icon: 3,
+                title: '提示'
+            }, function(index){
+                sessionStorage.removeItem('currentUser');
+                window.location.href = '/login';
+                layui.layer.close(index);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>系统登录 - 智慧餐饮管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/layui@2.8.18/dist/css/layui.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-container {
+            width: 420px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .login-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 35px 30px;
+            text-align: center;
+        }
+
+        .login-header h2 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .login-header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .login-body {
+            padding: 35px 30px;
+        }
+
+        .layui-form-item {
+            margin-bottom: 22px;
+        }
+
+        .layui-input {
+            height: 44px;
+            line-height: 44px;
+            border-radius: 6px;
+            border: 1px solid #dcdfe6;
+            transition: all 0.3s;
+        }
+
+        .layui-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+        }
+
+        .login-btn {
+            width: 100%;
+            height: 44px;
+            line-height: 44px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 500;
+            margin-top: 10px;
+            transition: all 0.3s;
+        }
+
+        .login-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .test-account {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f7fa;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .test-account strong {
+            color: #667eea;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #999;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-header">
+            <h2><i class="layui-icon layui-icon-food"></i> 智慧餐饮管理系统</h2>
+            <p>Catering Management System</p>
+        </div>
+
+        <div class="login-body">
+            <form class="layui-form" lay-filter="loginForm" onsubmit="return false;">
+                <div class="layui-form-item">
+                    <input type="text" name="username" required lay-verify="required" 
+                           placeholder="请输入用户名" autocomplete="off" class="layui-input">
+                </div>
+
+                <div class="layui-form-item">
+                    <input type="password" name="password" required lay-verify="required" 
+                           placeholder="请输入密码" autocomplete="off" class="layui-input">
+                </div>
+
+                <div class="layui-form-item">
+                    <button class="layui-btn login-btn" lay-submit lay-filter="loginSubmit">
+                        <i class="layui-icon layui-icon-login-wechat"></i> 登 录
+                    </button>
+                </div>
+            </form>
+
+            <div class="test-account">
+                <strong>测试账号：</strong><br>
+                管理员：admin / 123456<br>
+                员工：employee / 123456
+            </div>
+        </div>
+
+        <div class="footer">
+            © 2026 智慧餐饮管理系统
+        </div>
+    </div>
+
+    <!-- Layui JS -->
+    <script src="https://cdn.jsdelivr.net/npm/layui@2.8.18/dist/layui.js"></script>
+    <script th:inline="none">
+        layui.use(['form', 'layer'], function(){
+            var form = layui.form;
+            var layer = layui.layer;
+            var $ = layui.$;
+
+            form.on('submit(loginSubmit)', function(data){
+                var loadingIndex = layer.load(1, {shade: [0.3, '#000']});
+                
+                layui.$.ajax({
+                    url: '/user/login',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(data.field),
+                    success: function(result) {
+                        layer.close(loadingIndex);
+                        if (result.code === 200) {
+                            sessionStorage.setItem('currentUser', JSON.stringify(result.data));
+                            layer.msg('登录成功！', {icon: 1, time: 1000}, function(){
+                                window.location.href = '/index';
+                            });
+                        } else {
+                            layer.msg(result.msg || '登录失败', {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layer.close(loadingIndex);
+                        layer.msg('网络错误，请稍后重试', {icon: 2});
+                    }
+                });
+                
+                return false; // 阻止表单跳转
+            });
+        });
+    </script>
+</body>
+</html>

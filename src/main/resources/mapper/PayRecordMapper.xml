@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chao.catering_system.mapper.PayRecordMapper">
+
+    <resultMap id="BaseResultMap" type="PayRecord">
+        <id column="id" property="id"/>
+        <result column="order_id" property="orderId"/>
+        <result column="pay_amount" property="payAmount"/>
+        <result column="pay_method" property="payMethod"/>
+        <result column="transaction_id" property="transactionId"/>
+        <result column="pay_status" property="payStatus"/>
+        <result column="pay_time" property="payTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, order_id, pay_amount, pay_method, transaction_id, pay_status, pay_time
+    </sql>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_record
+        ORDER BY pay_time DESC
+    </select>
+
+    <select id="findByOrderId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_record
+        WHERE order_id = #{orderId}
+    </select>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_record
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="PayRecord" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO pay_record (order_id, pay_amount, pay_method, transaction_id, pay_status)
+        VALUES (#{orderId}, #{payAmount}, #{payMethod}, #{transactionId}, #{payStatus})
+    </insert>
+
+    <update id="update" parameterType="PayRecord">
+        UPDATE pay_record
+        <set>
+            <if test="payStatus != null">pay_status = #{payStatus},</if>
+            <if test="transactionId != null">transaction_id = #{transactionId},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM pay_record WHERE id = #{id}
+    </delete>
+
+</mapper>
