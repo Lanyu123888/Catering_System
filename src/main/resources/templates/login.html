@@ -132,10 +132,10 @@
                 </div>
             </form>
 
-            <div class="test-account">
-                <strong>测试账号：</strong><br>
-                管理员：admin / 123456<br>
-                员工：employee / 123456
+            <div style="text-align: center; margin-top: 15px;">
+                <a href="javascript:void(0);" onclick="showRegister()" style="color: #667eea; text-decoration: none; font-size: 14px;">
+                    <i class="layui-icon layui-icon-add-circle"></i> 注册新账号
+                </a>
             </div>
         </div>
 
@@ -180,6 +180,81 @@
                 return false; // 阻止表单跳转
             });
         });
+
+        // 显示注册弹窗（参考用户管理页面的addUser函数）
+        function showRegister() {
+            layui.layer.open({
+                type: 1,
+                title: '<i class="layui-icon layui-icon-add-circle"></i> 注册新账号',
+                area: ['500px', '400px'],
+                shadeClose: true,
+                content: '<div style="padding: 20px;">' +
+                    '<form class="layui-form" lay-filter="registerForm">' +
+                    '<div class="layui-form-item"><label class="layui-form-label">用户名</label>' +
+                    '<div class="layui-input-block"><input type="text" name="username" required lay-verify="required" placeholder="请输入用户名（4-20位）" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">密码</label>' +
+                    '<div class="layui-input-block"><input type="password" name="password" required lay-verify="required" placeholder="请输入密码（6-20位）" autocomplete="new-password" class="layui-input"></div></div>' +
+                    '<div class="layui-form-item"><label class="layui-form-label">姓名</label>' +
+                    '<div class="layui-input-block"><input type="text" name="realName" placeholder="请输入真实姓名（可选）" class="layui-input"></div></div>' +
+                    '<div style="color: #999; font-size: 12px; margin-left: 80px; margin-bottom: 15px;">* 注册账号默认为员工角色，正常状态</div>' +
+                    '<div class="layui-form-item"><div class="layui-input-block">' +
+                    '<button class="layui-btn" lay-submit lay-filter="submitRegister" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none;">立即注册</button>' +
+                    '<button type="button" class="layui-btn layui-btn-primary" onclick="resetRegisterForm()">重置</button>' +
+                    '</div></div>' +
+                    '</form></div>',
+                success: function(layero, index){
+                    layui.form.render();
+                    layui.form.on('submit(submitRegister)', function(data){
+                        // 验证用户名长度
+                        if (data.field.username.length < 4 || data.field.username.length > 20) {
+                            layui.layer.msg('用户名长度必须在4-20位之间', {icon: 2});
+                            return false;
+                        }
+                        
+                        // 验证密码长度
+                        if (data.field.password.length < 6) {
+                            layui.layer.msg('密码长度不能少于6位', {icon: 2});
+                            return false;
+                        }
+                        
+                        // 设置默认值：员工角色，正常状态
+                        data.field.role = 2;
+                        data.field.status = 1;
+                        
+                        console.log('注册数据:', data.field);
+                        
+                        layui.$.ajax({
+                            url: '/user/register',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify(data.field),
+                            success: function(result) {
+                                console.log('注册响应:', result);
+                                if (result.code === 200) {
+                                    layui.layer.msg('注册成功！请登录', {icon: 1});
+                                    layui.layer.close(index);
+                                } else {
+                                    layui.layer.msg(result.msg || '注册失败', {icon: 2, time: 3000});
+                                }
+                            },
+                            error: function(xhr, status, error) {
+                                console.error('注册错误:', xhr, status, error);
+                                layui.layer.msg('网络错误：' + (xhr.responseText || '请稍后重试'), {icon: 2, time: 3000});
+                            }
+                        });
+                        return false;
+                    });
+                }
+            });
+        }
+        
+        // 重置注册表单
+        function resetRegisterForm() {
+            $('input[name="username"]').val('');
+            $('input[name="password"]').val('');
+            $('input[name="realName"]').val('');
+            layui.form.render();
+        }
     </script>
 </body>
 </html>

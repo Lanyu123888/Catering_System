@@ -192,7 +192,7 @@
                 </li>
                 <li class="layui-nav-item">
                     <a href="javascript:;" data-url="/page/food/category/list">
-                        <i class="layui-icon layui-icon-category"></i>
+                        <i class="layui-icon layui-icon-list"></i>
                         <span>菜品分类</span>
                     </a>
                 </li>
@@ -245,6 +245,17 @@
 
             var user = JSON.parse(currentUser);
             layui.$('#currentUser').text('欢迎，' + (user.realName || user.username));
+
+            // 根据角色显示/隐藏菜单
+            if (user.role !== 1) {
+                // 员工账号（role=2）：隐藏用户管理菜单
+                layui.$('.layui-nav-item').each(function(){
+                    var url = layui.$(this).find('a').data('url');
+                    if (url && url.indexOf('/page/user/list') !== -1) {
+                        layui.$(this).hide();
+                    }
+                });
+            }
 
             // 菜单点击事件
             layui.$('.layui-nav-tree a').on('click', function(){

@@ -19,12 +19,49 @@ public class UserController {
     private UserService userService;
 
     /**
+     * 用户注册（公开接口，不需要登录）
+     */
+    @PostMapping("/register")
+    public Result<String> register(@RequestBody User user) {
+        // 验证用户名
+        if (user.getUsername() == null || user.getUsername().trim().isEmpty()) {
+            return Result.error("用户名不能为空");
+        }
+        if (user.getUsername().length() < 4 || user.getUsername().length() > 20) {
+            return Result.error("用户名长度必须在4-20位之间");
+        }
+        
+        // 验证密码
+        if (user.getPassword() == null || user.getPassword().trim().isEmpty()) {
+            return Result.error("密码不能为空");
+        }
+        if (user.getPassword().length() < 6) {
+            return Result.error("密码长度不能少于6位");
+        }
+        
+        // 设置默认值：员工角色，正常状态
+        user.setRole(2);
+        user.setStatus(1);
+        
+        int result = userService.addUser(user);
+        if (result > 0) {
+            return Result.success("注册成功");
+        } else if (result == -1) {
+            return Result.error("用户名已存在，请使用其他用户名");
+        } else {
+            return Result.error("注册失败，请稍后重试");
+        }
+    }
+
+    /**
      * 用户登录（POST方式，正式使用）
      */
     @PostMapping("/login")
-    public Result<User> login(@RequestBody User user) {
+    public Result<User> login(@RequestBody User user, jakarta.servlet.http.HttpSession session) {
         User loginUser = userService.login(user.getUsername(), user.getPassword());
         if (loginUser != null) {
+            // 将用户信息存入Session
+            session.setAttribute("currentUser", loginUser);
             return Result.success(loginUser);
         }
         return Result.error("用户名或密码错误");
