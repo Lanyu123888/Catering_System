@@ -30,9 +30,20 @@ public interface OrderService {
     int createOrder(OrderMain orderMain);
 
     /**
-     * 更新订单状态
+     * 更新订单状态（带状态流转校验）
+     * @param orderId 订单ID
+     * @param newStatus 新状态
+     * @return 1-成功，0-失败
      */
-    int updateOrderStatus(Integer id, Integer orderStatus);
+    int updateOrderStatus(Integer orderId, Integer newStatus);
+    
+    /**
+     * 更新订单状态（带状态流转校验，返回结果消息）
+     * @param orderId 订单ID
+     * @param newStatus 新状态
+     * @return 结果消息
+     */
+    String updateOrderStatusWithCheck(Integer orderId, Integer newStatus);
 
     /**
      * 更新订单（通用）

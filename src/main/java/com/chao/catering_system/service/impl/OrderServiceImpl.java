@@ -3,6 +3,8 @@ package com.chao.catering_system.service.impl;
 import com.chao.catering_system.entity.OrderMain;
 import com.chao.catering_system.entity.PayRecord;
 import com.chao.catering_system.entity.TableInfo;
+import com.chao.catering_system.enums.OrderStatus;
+import com.chao.catering_system.enums.OrderStatusFlow;
 import com.chao.catering_system.mapper.OrderMainMapper;
 import com.chao.catering_system.mapper.PayRecordMapper;
 import com.chao.catering_system.mapper.TableInfoMapper;
@@ -87,11 +89,72 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public int updateOrderStatus(Integer id, Integer orderStatus) {
+    public int updateOrderStatus(Integer orderId, Integer newStatus) {
         OrderMain orderMain = new OrderMain();
-        orderMain.setId(id);
-        orderMain.setOrderStatus(orderStatus);
+        orderMain.setId(orderId);
+        orderMain.setOrderStatus(newStatus);
         return orderMainMapper.update(orderMain);
+    }
+    
+    @Override
+    @Transactional
+    public String updateOrderStatusWithCheck(Integer orderId, Integer newStatus) {
+        // 1. 查询当前订单
+        OrderMain order = orderMainMapper.findById(orderId);
+        if (order == null) {
+            return "订单不存在";
+        }
+        
+        // 2. 获取当前状态和目标状态
+        OrderStatus currentStatus = OrderStatus.fromCode(order.getOrderStatus());
+        OrderStatus targetStatus = OrderStatus.fromCode(newStatus);
+        
+        // 3. 检查状态流转是否合法
+        if (!OrderStatusFlow.canTransition(currentStatus, targetStatus)) {
+            return OrderStatusFlow.getTransitionMessage(currentStatus, targetStatus);
+        }
+        
+        // 4. 执行状态更新
+        OrderMain updateOrder = new OrderMain();
+        updateOrder.setId(orderId);
+        updateOrder.setOrderStatus(newStatus);
+        int result = orderMainMapper.update(updateOrder);
+        
+        if (result <= 0) {
+            return "状态更新失败";
+        }
+        
+        // 5. 特殊处理：如果转换为“已结账”，创建支付记录并释放餐桌
+        if (targetStatus == OrderStatus.PAID) {
+            // 创建支付记录
+            PayRecord payRecord = new PayRecord();
+            payRecord.setOrderId(orderId);
+            payRecord.setPayAmount(order.getTotalAmount());
+            payRecord.setPayMethod("现金"); // 默认现金，后续可扩展
+            payRecord.setPayStatus(1); // 支付成功
+            payRecord.setPayTime(LocalDateTime.now());
+            payRecordMapper.insert(payRecord);
+            
+            // 释放餐桌
+            if (order.getTableId() != null) {
+                TableInfo tableInfo = new TableInfo();
+                tableInfo.setId(order.getTableId());
+                tableInfo.setStatus(1); // 1-空闲
+                tableInfoMapper.update(tableInfo);
+            }
+        }
+        
+        // 6. 特殊处理：如果转换为“已取消”，释放餐桌
+        if (targetStatus == OrderStatus.CANCELLED) {
+            if (order.getTableId() != null) {
+                TableInfo tableInfo = new TableInfo();
+                tableInfo.setId(order.getTableId());
+                tableInfo.setStatus(1); // 1-空闲
+                tableInfoMapper.update(tableInfo);
+            }
+        }
+        
+        return OrderStatusFlow.getTransitionMessage(currentStatus, targetStatus);
     }
 
     @Override

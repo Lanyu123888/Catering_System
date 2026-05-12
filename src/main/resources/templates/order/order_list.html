@@ -24,26 +24,43 @@
     <!-- 操作列模板 -->
     <script type="text/html" id="actionTpl" th:inline="none">
         <a class="layui-btn layui-btn-xs" lay-event="detail">详情</a>
+        
         {{# if(d.orderStatus === 1 || d.orderStatus === 2) { }}
+            <!-- 待确认或制作中：可以加菜 -->
             <a class="layui-btn layui-btn-warm layui-btn-xs" lay-event="addFood">加菜</a>
         {{# } }}
+        
         {{# if(d.orderStatus === 1) { }}
-            <a class="layui-btn layui-btn-normal layui-btn-xs" lay-event="pay">支付</a>
-        {{# } }}
-        {{# if(d.orderStatus === 2) { }}
-            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="complete">完成</a>
+            <!-- 待确认：可以接单、取消 -->
+            <a class="layui-btn layui-btn-normal layui-btn-xs" lay-event="confirm">接单</a>
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="cancel">取消</a>
+        {{# } else if(d.orderStatus === 2) { }}
+            <!-- 制作中：可以上菜、取消 -->
+            <a class="layui-btn layui-btn-warm layui-btn-xs" lay-event="serve">上菜</a>
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="cancel">取消</a>
+        {{# } else if(d.orderStatus === 3) { }}
+            <!-- 已上菜：可以结账 -->
+            <a class="layui-btn layui-btn-normal layui-btn-xs" lay-event="pay">结账</a>
+        {{# } else if(d.orderStatus === 4) { }}
+            <!-- 已结账：无操作 -->
+            <span style="color: #999;">已完成</span>
+        {{# } else if(d.orderStatus === 5) { }}
+            <!-- 已取消：无操作 -->
+            <span style="color: #999;">已取消</span>
         {{# } }}
     </script>
 
     <!-- 订单状态显示模板 -->
     <script type="text/html" id="orderStatusTpl" th:inline="none">
         {{# if(d.orderStatus === 1) { }}
-            <span class="layui-badge layui-bg-blue">待支付</span>
+            <span class="layui-badge layui-bg-blue">待确认</span>
         {{# } else if(d.orderStatus === 2) { }}
-            <span class="layui-badge layui-bg-orange">已支付</span>
+            <span class="layui-badge layui-bg-orange">制作中</span>
         {{# } else if(d.orderStatus === 3) { }}
-            <span class="layui-badge layui-bg-green">已完成</span>
-        {{# } else { }}
+            <span class="layui-badge layui-bg-cyan">已上菜</span>
+        {{# } else if(d.orderStatus === 4) { }}
+            <span class="layui-badge layui-bg-green">已结账</span>
+        {{# } else if(d.orderStatus === 5) { }}
             <span class="layui-badge layui-bg-red">已取消</span>
         {{# } }}
     </script>
@@ -98,10 +115,14 @@
                     viewOrderDetail(data);
                 } else if(obj.event === 'addFood'){
                     addFoodToOrder(data);
+                } else if(obj.event === 'confirm'){
+                    updateOrderStatus(data, 2, '接单');
+                } else if(obj.event === 'serve'){
+                    updateOrderStatus(data, 3, '上菜');
                 } else if(obj.event === 'pay'){
-                    payOrder(data);
-                } else if(obj.event === 'complete'){
-                    completeOrder(data);
+                    updateOrderStatus(data, 4, '结账');
+                } else if(obj.event === 'cancel'){
+                    updateOrderStatus(data, 5, '取消');
                 }
             });
         });
@@ -148,7 +169,7 @@
                     '<label class="layui-form-label">订单总额</label>' +
                     '<div class="layui-input-block"><input type="text" id="totalAmount" readonly value="0.00" class="layui-input"></div></div>' +
                     '<div class="layui-form-item" style="display:none;"><label class="layui-form-label">订单状态</label>' +
-                    '<div class="layui-input-block"><select name="orderStatus"><option value="1">待支付</option></select></div></div>' +
+                    '<div class="layui-input-block"><select name="orderStatus"><option value="1">待确认</option></select></div></div>' +
                     '<div class="layui-form-item"><div class="layui-input-block">' +
                     '<button class="layui-btn" lay-submit lay-filter="submitAdd">提交订单</button>' +
                     '<button type="reset" class="layui-btn layui-btn-primary">重置</button>' +
@@ -572,6 +593,38 @@
                         }
                     });
                 }
+            });
+        }
+        
+        // 更新订单状态（带确认提示）
+        function updateOrderStatus(order, newStatus, actionName) {
+            var statusNames = {
+                2: '制作中',
+                3: '已上菜',
+                4: '已结账',
+                5: '已取消'
+            };
+            
+            layui.layer.confirm('确定要将订单【' + order.orderNo + '】' + actionName + '吗？', {
+                icon: 3,
+                title: '提示'
+            }, function(index){
+                layui.$.ajax({
+                    url: '/order/status/' + order.id + '/' + newStatus,
+                    type: 'PUT',
+                    success: function(result) {
+                        if (result.code === 200) {
+                            layui.layer.msg(result.msg || actionName + '成功', {icon: 1});
+                            layui.layer.close(index);
+                            loadData();
+                        } else {
+                            layui.layer.msg(result.msg || actionName + '失败', {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layui.layer.msg('网络错误，请稍后重试', {icon: 2});
+                    }
+                });
             });
         }
     </script>

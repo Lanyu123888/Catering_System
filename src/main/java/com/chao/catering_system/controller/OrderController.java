@@ -64,15 +64,16 @@ public class OrderController {
     }
 
     /**
-     * 更新订单状态
+     * 更新订单状态（带状态流转校验）
      */
     @PutMapping("/status/{id}/{orderStatus}")
     public Result<String> updateOrderStatus(@PathVariable Integer id, @PathVariable Integer orderStatus) {
-        int result = orderService.updateOrderStatus(id, orderStatus);
-        if (result > 0) {
-            return Result.success("更新状态成功");
+        String message = orderService.updateOrderStatusWithCheck(id, orderStatus);
+        // 判断是否成功（消息不包含“不充许”或“失败”）
+        if (!message.contains("不充许") && !message.contains("失败") && !message.contains("不存在")) {
+            return Result.success(message);
         }
-        return Result.error("更新状态失败");
+        return Result.error(message);
     }
 
     /**

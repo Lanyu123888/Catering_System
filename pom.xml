@@ -65,6 +65,11 @@
 			<version>3.0.5</version>
 			<scope>test</scope>
 		</dependency>
+		<!-- Spring Security for BCrypt password encoding -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
 	</dependencies>
 
 	<build>
